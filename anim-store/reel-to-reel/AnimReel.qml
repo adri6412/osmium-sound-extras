@@ -66,6 +66,32 @@ Item {
     readonly property bool ticking: spinTimer.running      // for the dev harness
 
     readonly property bool wantSpin: active && live && power && playing && hasTrack
+
+    // Fast wind: holding the rewind / fast-forward key (a tap still skips a track)
+    // makes the reels race (backwards for rewind) while the scene asks the host for
+    // a jump every 350 ms ("wind", +1 / -1). The host crosses into the next or
+    // previous track at either end and clears its state on "windStop".
+    property int windDir: 0
+    property var windArea: null               // the key being held
+    property real windF: 1                    // eased speed factor: 1 normal, +-6 winding
+    readonly property bool winding: active && live && power && hasTrack && windDir !== 0
+    function windStop() {
+        windArea = null
+        if (windDir === 0) return
+        windDir = 0
+        action("windStop", true)
+    }
+    Timer {
+        interval: 350; repeat: true
+        running: root.winding
+        // 🚨 never wind on by itself: a release that got lost (a grab taken away,
+        // an interrupted touch) must not leave the tape racing
+        onTriggered: {
+            if (!root.windArea || !root.windArea.pressed) { root.windStop(); return }
+            root.action("wind", root.windDir)
+        }
+    }
+    onWindingChanged: { if (!winding) windStop(); _restate() }
     readonly property real reelSpeed: 110     // deg/s at full spin, both reels
     readonly property real tapeSpeed: 380    // tape linear speed at full spin, px/s
 
@@ -146,14 +172,15 @@ Item {
         var dt = lastMs > 0 ? Math.min(0.1, (now - lastMs) / 1000) : 0.033
         lastMs = now
 
-        var tgtF = wantSpin ? 1 : 0
+        var tgtF = (wantSpin || winding) ? 1 : 0
+        windF += ((winding ? 6 * windDir : 1) - windF) * (1 - Math.exp(-dt / 0.25))
         spinF += (tgtF - spinF) * (1 - Math.exp(-dt / 0.6))   // ~2 s spin up/down
-        var v = tapeSpeed * spinF
+        var v = tapeSpeed * spinF * windF
         // both reels turn alike, counter-clockwise: the tape leaves the supply reel on
         // its left (moving down) and comes onto the take-up reel on its right (moving up)
-        angleL = (angleL - reelSpeed * spinF * dt) % 360
+        angleL = (angleL - reelSpeed * spinF * windF * dt) % 360
         angleR = angleL
-        tapePos = (tapePos + v * dt) % 1000
+        tapePos = (((tapePos + v * dt) % 1000) + 1000) % 1000
 
         var tL = wantSpin ? Math.min(1, Math.max(levelL, vuL) / 100) : 0
         var tR = wantSpin ? Math.min(1, Math.max(levelR, vuR) / 100) : 0
@@ -162,8 +189,8 @@ Item {
         nlR += (tR - nlR) * k
 
         // everything has come to rest -> draw the final pose once and stop
-        if (!wantSpin && spinF < 0.02 && nlL < 0.01 && nlR < 0.01) {
-            spinF = 0; nlL = 0; nlR = 0; lastMs = 0
+        if (!wantSpin && !winding && spinF < 0.02 && nlL < 0.01 && nlR < 0.01) {
+            spinF = 0; windF = 1; nlL = 0; nlR = 0; lastMs = 0
             _paintVU()
             tapeCanvas.requestPaint()
             spinTimer.stop()
@@ -436,6 +463,17 @@ Item {
                 x: modelData.bx - 10; y: modelData.by - 10
                 width: modelData.bw + 20; height: modelData.bh + 20
                 cursorShape: Qt.PointingHandCursor
+                // held: rewind / fast-forward wind instead of skipping (no click follows a hold)
+                pressAndHoldInterval: 450
+                onPressAndHold: {
+                    var n = modelData.name
+                    if (!root.power || !root.hasTrack || (n !== "next" && n !== "prev")) return
+                    root.windArea = this
+                    root.windDir = n === "next" ? 1 : -1
+                    root.action("wind", root.windDir)
+                }
+                onReleased: root.windStop()
+                onCanceled: root.windStop()
                 onClicked: root.action(modelData.name, undefined)
                 Rectangle {
                     anchors.fill: parent; anchors.margins: 10; radius: 6; color: "#ffffff"
