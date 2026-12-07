@@ -65,16 +65,18 @@ VU_NUMS = [("20", -17.0), ("10", -11.3), ("7", -7.6), ("5", -4.3), ("3", -1.0),
 # x = 659 (the middle of the lower group); POWER is the same key on the same row,
 # flush with the VU bezel's left edge. Below: the VU bezel and four knobs on one
 # centre line (y = 1012), 100 apart.
-KEY_W, KEY_H, KEY_GAP, KEY_Y0 = 84.0, 72.0, 24.0, 858.0
-KEY_X0 = 659.0 - (5 * KEY_W + 4 * KEY_GAP) / 2
+KEY_W, KEY_H, KEY_GAP, KEY_Y0 = 84.0, 72.0, 24.0, 1000.0
+KEY_CX = 930.0                # all the controls sit right of the VU meters
+KEY_X0 = KEY_CX - (5 * KEY_W + 4 * KEY_GAP) / 2
 _ORDER = ("rew", "play", "pause", "stop", "ff")
 BUTTONS = [(KEY_X0 + i * (KEY_W + KEY_GAP), KEY_Y0, KEY_X0 + i * (KEY_W + KEY_GAP) + KEY_W,
             KEY_Y0 + KEY_H, k) for i, k in enumerate(_ORDER)]
-POWER_BOX = (70.0, KEY_Y0, 70.0 + KEY_W, KEY_Y0 + KEY_H)
+ROW2_Y = 1104.0               # second row: bottom edge flush with the VU bezel (1176)
+POWER_BOX = (KEY_X0, ROW2_Y, KEY_X0 + KEY_W, ROW2_Y + KEY_H)
 
-KNOB_Y = 894.0
+KNOB_Y = 1138.0
 KNOB_R = 26.0
-KNOBS = [(1168.0, "VOLUME")]
+KNOBS = [(KEY_X0 + 4 * (KEY_W + KEY_GAP) + KEY_W / 2, "VOLUME")]
 
 # the tape path: two guide rollers, the tape runs UNDER them (y = ROLL_Y + ROLL_R)
 # right in front of the head block's three heads (mirror axis x = 638.5)
@@ -299,7 +301,7 @@ def build_deck(out):
         _button(cv, x0, y0, x1, y1, kind)
     _button(cv, *POWER_BOX, "power", accent=True)
     label(cv, "POWER", (POWER_BOX[0] + POWER_BOX[2]) / 2, POWER_BOX[3] + 14, 10, spacing=1.6)
-    label(cv, "TRANSPORT", 659.0, KEY_Y0 + KEY_H + 14, 10, spacing=1.6)
+    label(cv, "TRANSPORT", KEY_CX, KEY_Y0 + KEY_H + 14, 10, spacing=1.6)
 
     # 7 knobs: one row, one size
     for kx, name in KNOBS:

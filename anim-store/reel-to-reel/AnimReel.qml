@@ -314,7 +314,9 @@ Item {
                     rotation: reelItem.ang
                     visible: !(reelItem.index === 0 && root.shownArt.toString() !== "")
                     Rectangle {
-                        x: 159.5 - 62; y: 99.6 - 24; width: 124; height: 48; radius: 3
+                        x: 188 * Math.cos(5 * Math.PI / 6) - 62; y: 188 * Math.sin(5 * Math.PI / 6) - 24
+                        width: 124; height: 48; radius: 3
+                        rotation: -30; transformOrigin: Item.Center
                         color: "#050506"
                         Rectangle { x: 0; y: 0; width: parent.width; height: 12; radius: 3; color: "#1a5bcc" }
                         Text {
@@ -421,12 +423,12 @@ Item {
         // ── live touch controls over the real buttons ───────────────────
         Repeater {
             model: [
-                { name: "prev", bx: 401, by: 858, bw: 84, bh: 72 },
-                { name: "play", bx: 509, by: 858, bw: 84, bh: 72 },
-                { name: "pause", bx: 617, by: 858, bw: 84, bh: 72 },
-                { name: "stop", bx: 725, by: 858, bw: 84, bh: 72 },
-                { name: "next", bx: 833, by: 858, bw: 84, bh: 72 },
-                { name: "power", bx: 70,  by: 858, bw: 84, bh: 72 }
+                { name: "prev", bx: 672, by: 1000, bw: 84, bh: 72 },
+                { name: "play", bx: 780, by: 1000, bw: 84, bh: 72 },
+                { name: "pause", bx: 888, by: 1000, bw: 84, bh: 72 },
+                { name: "stop", bx: 996, by: 1000, bw: 84, bh: 72 },
+                { name: "next", bx: 1104, by: 1000, bw: 84, bh: 72 },
+                { name: "power", bx: 672, by: 1104, bw: 84, bh: 72 }
             ]
             MouseArea {
                 required property var modelData
@@ -446,7 +448,7 @@ Item {
         // ── volume on the OUTPUT knob ───────────────────────────────────
         Item {
             id: vol
-            x: 1144; y: 870; width: 48; height: 48
+            x: 1122; y: 1114; width: 48; height: 48
             visible: !root.volumeFixed
             readonly property real kx: width / 2
             readonly property real ky: height / 2
