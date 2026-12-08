@@ -52,7 +52,8 @@ Item {
     readonly property real dh: 1211
     readonly property real s: Math.min(width / dw, height / dh)
     readonly property real reelR: 290
-    readonly property var reelCx: [336, 941]
+    readonly property var reelCx: [338.5, 938.5]
+    readonly property real reelScale: 0.9    // the reels are drawn at 90%: a clear gap between them
     readonly property real reelCy: 312
 
     // ── animation state ─────────────────────────────────────────────────
@@ -259,8 +260,8 @@ Item {
                 ctx.reset(); ctx.clearRect(0, 0, width, height)
                 var ry = root.rollY, rr = root.rollR
                 var yb = ry + rr                          // the run under the rollers
-                var pk = [[root.reelCx[0], root.reelCy, root.rL, root.rollX[0]],
-                          [root.reelCx[1], root.reelCy, root.rR, root.rollX[1]]]
+                var pk = [[root.reelCx[0], root.reelCy, root.rL * root.reelScale, root.rollX[0]],
+                          [root.reelCx[1], root.reelCy, root.rR * root.reelScale, root.rollX[1]]]
                 // left: external tangent on the outer (left) side of pack and roller, n.x < 0
                 function ang(c) {
                     var dx = c[3] - c[0], dy = ry - c[1]
@@ -320,6 +321,7 @@ Item {
                 readonly property real frac: (index === 0 ? root.rL : root.rR) / 255
                 readonly property real ang: index === 0 ? root.angleL : root.angleR
                 x: root.reelCx[index]; y: root.reelCy
+                scale: root.reelScale
                 Image {
                     readonly property real d: 2 * 255 * reelItem.frac
                     source: root.assetsBase + "pack.png"

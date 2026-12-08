@@ -1,6 +1,6 @@
 {
   "id": "reel-to-reel",
-  "version": 3,
+  "version": 4,
   "format": 1,
   "name": { "en": "Reel to reel", "it": "Bobine aperte" },
   "scene": "AnimReel.qml",

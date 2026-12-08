@@ -36,10 +36,11 @@ from cassette import (Canvas, sd_rrect, sd_circle, sd_poly, soft, smoothstep,
 DEJAVU_B = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
 DW, DH = 1280, 1211
-REEL_CX = (336.0, 941.0)
+REEL_SCALE = 0.9              # the reels are drawn at 90%: a clear gap between them
+REEL_CX = (338.5, 938.5)
 REEL_CY = 312.0
 REEL_R = 290.0
-WELL_R = 300.0
+WELL_R = 300.0 * REEL_SCALE
 
 COUNTER = (603.0, 607.0, 676.0, 643.0)
 HEAD = (352.0, 748.0, 925.0, 836.0)
@@ -242,12 +243,24 @@ def build_deck(out):
     X, Y, n = cv.X, cv.Y, cv.n
     rng = np.random.default_rng(41)
 
-    # 1 brushed faceplate
-    br = streaks(X.shape, n, rng, 620, 0.5)
-    sheen = 0.9 + 0.5 * smoothstep(DH, 0, Y) + 0.18 * np.cos((X + Y) * 0.004)
-    alb = np.asarray(PLATE, np.float32).reshape(1, 1, 3) * (1 + 0.22 * br)[..., None] * sheen[..., None]
+    # 1 brushed faceplate: dark anodised (graphite) aluminium. Two scales of
+    # horizontal brushing, a fine grain, and a soft diagonal sheen whose
+    # highlight breaks up along the brush lines like real brushed metal.
+    # many very fine lines (sub-pixel rows, averaged when downsampled) plus a
+    # faint broad variation: a dense satin grain, not visible individual lines
+    # per-row short fibres (high contrast, like real brushing) + longer runs + soft patches
+    br = 0.5 * streaks(X.shape, n, rng, 500, 0.8) + 0.5 * streaks(X.shape, n, rng, 110, 0.0)
+    br2 = 0.6 * streaks(X.shape, n, rng, 16, 0.0) + 0.4 * streaks(X.shape, n, rng, 40, 0.0)
+    gr = grain(X.shape, rng, 0.7)
+    sheen = 0.85 + 0.45 * smoothstep(DH, 0, Y) + 0.12 * np.cos((X + Y) * 0.004)
+    base = 0.034 * (1 + 0.22 * br + 0.40 * br2 + 0.05 * gr) * sheen
+    band = np.exp(-(((X - 0.30 * DW) + 0.55 * (Y - 0.15 * DH)) / (0.30 * DW)) ** 2)
+    band2 = np.exp(-(((X - 0.85 * DW) + 0.55 * (Y - 0.60 * DH)) / (0.18 * DW)) ** 2)
+    spec = np.clip((0.036 * band + 0.016 * band2) * (1 + 0.6 * br2 + 0.25 * br), 0, None)
+    tint = np.array([0.97, 0.99, 1.04], np.float32).reshape(1, 1, 3)
+    alb = (base + spec)[..., None] * tint
     key = 0.5 + 0.5 * smoothstep(DW + DH, -200, X + Y)
-    cv.over(srgb(np.clip(alb * (0.7 + 0.5 * key)[..., None], 0, 1)), np.ones_like(X))
+    cv.over(srgb(np.clip(alb * (0.75 + 0.5 * key)[..., None], 0, 1)), np.ones_like(X))
 
     # 2 wood cheeks
     for x0, x1 in ((0, 40), (DW - 40, DW)):
@@ -506,13 +519,16 @@ def build_preview(out):
     pack = Image.open(os.path.join(out, "pack.png")).convert("RGBA")
     hub = Image.open(os.path.join(out, "hub.png")).convert("RGBA")
     light = Image.open(os.path.join(out, "reel-light.png")).convert("RGBA").resize(reel.size, Image.LANCZOS)
+    def sc(im, f):
+        return im.resize((max(1, round(im.width * f)), max(1, round(im.height * f))), Image.LANCZOS)
+    hubd = sc(hub, 204.0 / hub.width * REEL_SCALE)          # hub.png is 2x: the scene shows it at 204 px
+    reeld = sc(reel, REEL_SCALE)
+    lightd = sc(light, REEL_SCALE)
     for i, cx in enumerate(REEL_CX):
-        pr = 0.72 if i == 0 else 0.98
-        pk = pack.resize((int(pack.width * pr), int(pack.height * pr)), Image.LANCZOS)
-        deck.alpha_composite(pk, (int(cx - pk.width / 2), int(REEL_CY - pk.height / 2)))
-        deck.alpha_composite(reel, (int(cx - reel.width / 2), int(REEL_CY - reel.height / 2)))
-        deck.alpha_composite(light, (int(cx - light.width / 2), int(REEL_CY - light.height / 2)))
-        deck.alpha_composite(hub, (int(cx - hub.width / 2), int(REEL_CY - hub.height / 2)))
+        pr = (0.72 if i == 0 else 0.98) * REEL_SCALE
+        pk = sc(pack, pr)
+        for im in (pk, reeld, lightd, hubd):
+            deck.alpha_composite(im, (int(cx - im.width / 2), int(REEL_CY - im.height / 2)))
     deck.alpha_composite(head, (336, 734))
     img = deck.convert("RGB").resize((720, int(720 * DH / DW)), Image.LANCZOS)
     path = os.path.join(out, "preview.jpg")
